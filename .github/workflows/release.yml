@@ -1,0 +1,22 @@
+name: release
+
+on:
+  push:
+    branches: [master]
+
+jobs:
+  # Tags the version of package.json, with its notes, unless it is already
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          version=$(jq -r .version package.json)
+          if gh release view "v$version" > /dev/null 2>&1; then exit 0; fi
+          awk -v version="$version" '/^## /{found = $2 == version; next} found' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md" || { echo "::error::CHANGELOG.md has nothing about $version"; exit 1; }
+          gh release create "v$version" --target "$GITHUB_SHA" --title "$version" --notes-file "$RUNNER_TEMP/notes.md"
+        env:
+          GH_TOKEN: ${{ github.token }}
